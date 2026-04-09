@@ -578,7 +578,7 @@ class JutsuClash {
    */
   _handlePvPJutsuResult(result, serverState) {
     const isMe = result.attackerSlot === this.pvpClient.mySlot;
-    const jutsu = this.jutsuDB.get(result.jutsuName);
+    const jutsu = this.jutsuDB.getById(result.jutsuName);
     
     if (!jutsu) return;
 
