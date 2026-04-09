@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Jutsu Clash - Real-time hand gesture anime battle game using computer vision">
+  <title>Jutsu Clash ⚡ Hand Sign Battle</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+  <link rel="stylesheet" href="/src/styles/main.css">
+</head>
+<body>
+  <div id="app">
+
+    <!-- ===== Loading Overlay ===== -->
+    <div id="loading-overlay">
+      <div class="loading-spinner"></div>
+      <div class="loading-text">LOADING JUTSU CLASH</div>
+      <div id="loading-status">Initializing...</div>
+    </div>
+
+    <!-- ===== Title Screen ===== -->
+    <div id="screen-title" class="screen title-screen hidden">
+      <div class="title-logo">
+        <h1>JUTSU CLASH</h1>
+        <div class="subtitle">⚡ Hand Sign Battle System ⚡</div>
+      </div>
+      <div class="btn-group">
+        <button id="btn-start" class="btn btn-primary">Enter Battle</button>
+      </div>
+    </div>
+
+    <!-- ===== Mode Select Screen ===== -->
+    <div id="screen-mode-select" class="screen hidden">
+      <h2 class="screen-section-title">SELECT MODE</h2>
+      <div class="btn-group">
+        <button id="btn-pve" class="btn">
+          🤖 VS AI
+          <div class="mode-description">Battle a computer opponent</div>
+        </button>
+        <button id="btn-practice" class="btn">
+          🎯 Practice
+          <div class="mode-description">Test gestures freely</div>
+        </button>
+        <button id="btn-pvp" class="btn btn-pvp">
+          🌐 PvP Online
+          <div class="mode-description">Battle another player</div>
+        </button>
+      </div>
+      <div style="margin-top: 24px;">
+        <button id="btn-back-mode" class="btn btn-back">← Back</button>
+      </div>
+    </div>
+
+    <!-- ===== Difficulty Select Screen ===== -->
+    <div id="screen-difficulty" class="screen hidden">
+      <h2 class="screen-section-title">SELECT DIFFICULTY</h2>
+      <div class="btn-group">
+        <button id="btn-easy" class="btn btn-easy">
+          😊 Easy
+          <div class="mode-description">Slower AI, more random</div>
+        </button>
+        <button id="btn-medium" class="btn btn-medium">
+          😤 Medium
+          <div class="mode-description">Balanced challenge</div>
+        </button>
+        <button id="btn-hard" class="btn btn-hard">
+          💀 Hard
+          <div class="mode-description">Fast AI, counters your moves</div>
+        </button>
+      </div>
+      <div style="margin-top: 24px;">
+        <button id="btn-back-diff" class="btn btn-back">← Back</button>
+      </div>
+    </div>
+
+    <!-- ===== PvP Lobby Screen ===== -->
+    <div id="screen-pvp-lobby" class="screen hidden">
+      <h2 class="screen-section-title">PVP ONLINE</h2>
+      
+      <!-- Name Input -->
+      <div class="pvp-name-section">
+        <label for="pvp-name" class="pvp-label">Your Name</label>
+        <input type="text" id="pvp-name" class="pvp-input" placeholder="Enter name..." maxlength="16" value="Player" />
+      </div>
+
+      <!-- Connection Status -->
+      <div id="pvp-connection-status" class="pvp-status disconnected">
+        <span class="status-dot"></span>
+        <span id="pvp-status-text">Not connected</span>
+      </div>
+
+      <!-- Lobby Options -->
+      <div class="pvp-options">
+        <!-- Create Room -->
+        <div class="pvp-option-card">
+          <h3>🏠 Create Room</h3>
+          <p>Get a room code and share it with a friend</p>
+          <button id="btn-create-room" class="btn btn-primary">Create Room</button>
+        </div>
+
+        <!-- Join Room -->
+        <div class="pvp-option-card">
+          <h3>🔗 Join Room</h3>
+          <p>Enter a friend's room code</p>
+          <div class="pvp-code-input-group">
+            <input type="text" id="pvp-room-code" class="pvp-code-input" placeholder="ABCD" maxlength="4" />
+            <button id="btn-join-room" class="btn btn-primary">Join</button>
+          </div>
+        </div>
+
+        <!-- Quick Match -->
+        <div class="pvp-option-card">
+          <h3>⚡ Quick Match</h3>
+          <p>Find a random opponent</p>
+          <button id="btn-find-match" class="btn btn-primary">Find Match</button>
+        </div>
+      </div>
+
+      <!-- Waiting State (hidden by default) -->
+      <div id="pvp-waiting" class="pvp-waiting hidden">
+        <div class="pvp-waiting-spinner"></div>
+        <div id="pvp-waiting-text">Waiting...</div>
+        <div id="pvp-room-display" class="pvp-room-code-display hidden">
+          <span>Room Code:</span>
+          <strong id="pvp-room-code-value"></strong>
+          <button id="btn-copy-code" class="pvp-copy-btn" title="Copy code">📋</button>
+        </div>
+        <button id="btn-cancel-pvp" class="btn btn-back">Cancel</button>
+      </div>
+
+      <!-- Opponent Found -->
+      <div id="pvp-matched" class="pvp-matched hidden">
+        <div class="pvp-vs-display">
+          <span class="pvp-player-name" id="pvp-my-name">You</span>
+          <span class="pvp-vs">VS</span>
+          <span class="pvp-player-name" id="pvp-opponent-name">Opponent</span>
+        </div>
+        <button id="btn-pvp-ready" class="btn btn-primary btn-ready-pulse">⚔️ READY</button>
+      </div>
+
+      <!-- Countdown -->
+      <div id="pvp-countdown" class="pvp-countdown hidden">
+        <div id="pvp-countdown-number">3</div>
+      </div>
+
+      <div style="margin-top: 24px;">
+        <button id="btn-back-pvp" class="btn btn-back">← Back</button>
+      </div>
+    </div>
+
+    <!-- ===== Battle Screen ===== -->
+    <div id="screen-battle" class="screen battle-screen hidden">
+      <div class="battle-layout">
+
+        <!-- Top Bar: Health Bars + Timer -->
+        <div class="top-bar">
+          <div class="player-info">
+            <div class="info-label">YOU</div>
+            <div class="hp-bar-container">
+              <div id="player-hp-bar" class="hp-bar-fill" style="width: 100%"></div>
+            </div>
+            <div id="player-hp-text" class="hp-text">100 / 100</div>
+          </div>
+
+          <div class="battle-timer-container">
+            <div id="battle-timer">0:00</div>
+          </div>
+
+          <div class="opponent-info">
+            <div class="info-label">OPPONENT</div>
+            <div class="hp-bar-container">
+              <div id="opponent-hp-bar" class="hp-bar-fill opponent" style="width: 100%"></div>
+            </div>
+            <div id="opponent-hp-text" class="hp-text">100 / 100</div>
+          </div>
+        </div>
+
+        <!-- Center: Video Feed + Canvas Overlays -->
+        <div class="center-area">
+          <div class="video-container">
+            <video id="webcam-video" autoplay playsinline muted></video>
+            <canvas id="debug-canvas"></canvas>
+            <canvas id="vfx-canvas"></canvas>
+            <div id="opponent-action"></div>
+          </div>
+
+          <!-- Sound toggle -->
+          <button id="btn-sound" class="sound-toggle" title="Toggle Sound">🔊</button>
+          
+          <!-- Back to menu -->
+          <button id="btn-back-battle" class="battle-menu-btn" title="Back to Menu">✕ EXIT</button>
+
+          <!-- Debug toggle -->
+          <button id="btn-debug" class="debug-toggle" title="Toggle Hand Tracking Overlay">DEBUG</button>
+        </div>
+
+        <!-- Bottom Bar: Chakra, Charge, Gesture, Sequence -->
+        <div class="bottom-bar">
+          <!-- Chakra -->
+          <div class="chakra-section">
+            <div class="chakra-label">Chakra</div>
+            <div class="chakra-bar-container">
+              <div id="chakra-bar" style="width: 100%"></div>
+            </div>
+            <div id="chakra-text" class="chakra-text">100 / 100</div>
+          </div>
+
+          <!-- Combo Streak -->
+          <div id="combo-container" class="combo-section">
+            <div class="combo-label">COMBO</div>
+            <div class="combo-display">
+              <span id="combo-count" class="combo-number">0</span>
+              <span id="combo-multiplier" class="combo-mult"></span>
+            </div>
+          </div>
+
+          <!-- Current Gesture -->
+          <div class="gesture-section">
+            <div id="current-gesture" class="gesture-icon">❓</div>
+            <div id="gesture-label" class="gesture-label-text">NEUTRAL</div>
+          </div>
+
+          <!-- Sequence Buffer -->
+          <div class="sequence-section">
+            <div class="sequence-label">Sequence</div>
+            <div class="sequence-slots">
+              <div class="sequence-slot empty"><span class="slot-emoji">?</span></div>
+              <span class="sequence-arrow">→</span>
+              <div class="sequence-slot empty"><span class="slot-emoji">?</span></div>
+              <span class="sequence-arrow">→</span>
+              <div class="sequence-slot empty"><span class="slot-emoji">?</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Jutsu Reference Panel -->
+      <div class="jutsu-reference" id="jutsu-reference">
+        <button class="jutsu-ref-toggle" id="btn-jutsu-ref">📜 Jutsu List</button>
+        <div class="jutsu-ref-panel" id="jutsu-ref-panel"></div>
+      </div>
+
+      <!-- Jutsu Notification Popup -->
+      <div id="jutsu-notification" class="hidden">
+        <div id="notif-jutsu-name"></div>
+        <div id="notif-damage"></div>
+        <div id="notif-element"></div>
+      </div>
+    </div>
+
+    <!-- ===== Game Over Screen ===== -->
+    <div id="screen-game-over" class="screen game-over-screen hidden">
+      <div id="result-title" class="result-title">VICTORY!</div>
+      <div id="result-subtitle">Your jutsu technique was superior!</div>
+      <div id="game-stats"></div>
+      <div class="btn-group horizontal">
+        <button id="btn-rematch" class="btn btn-primary">⚔️ Rematch</button>
+        <button id="btn-menu" class="btn">🏠 Menu</button>
+      </div>
+    </div>
+
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
