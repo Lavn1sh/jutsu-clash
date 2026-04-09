@@ -78,7 +78,7 @@
       <h2 class="screen-section-title">PVP ONLINE</h2>
       
       <!-- Name Input -->
-      <div class="pvp-name-section">
+      <div class="pvp-name-section pvp-lobby-section">
         <label for="pvp-name" class="pvp-label">Your Name</label>
         <input type="text" id="pvp-name" class="pvp-input" placeholder="Enter name..." maxlength="16" value="Player" />
       </div>
@@ -90,7 +90,7 @@
       </div>
 
       <!-- Lobby Options -->
-      <div class="pvp-options">
+      <div class="pvp-options pvp-lobby-section">
         <!-- Create Room -->
         <div class="pvp-option-card">
           <h3>🏠 Create Room</h3>
@@ -117,7 +117,7 @@
       </div>
 
       <!-- Waiting State (hidden by default) -->
-      <div id="pvp-waiting" class="pvp-waiting hidden">
+      <div id="pvp-waiting" class="pvp-waiting pvp-lobby-section hidden">
         <div class="pvp-waiting-spinner"></div>
         <div id="pvp-waiting-text">Waiting...</div>
         <div id="pvp-room-display" class="pvp-room-code-display hidden">
@@ -128,8 +128,9 @@
         <button id="btn-cancel-pvp" class="btn btn-back">Cancel</button>
       </div>
 
-      <!-- Opponent Found -->
-      <div id="pvp-matched" class="pvp-matched hidden">
+      <!-- Opponent Found / Match Ready -->
+      <div id="pvp-matched" class="pvp-matched pvp-lobby-section hidden">
+        <div class="pvp-match-label">Match Found!</div>
         <div class="pvp-vs-display">
           <span class="pvp-player-name" id="pvp-my-name">You</span>
           <span class="pvp-vs">VS</span>
@@ -139,11 +140,11 @@
       </div>
 
       <!-- Countdown -->
-      <div id="pvp-countdown" class="pvp-countdown hidden">
+      <div id="pvp-countdown" class="pvp-countdown pvp-lobby-section hidden">
         <div id="pvp-countdown-number">3</div>
       </div>
 
-      <div style="margin-top: 24px;">
+      <div class="pvp-back-row">
         <button id="btn-back-pvp" class="btn btn-back">← Back</button>
       </div>
     </div>
@@ -184,6 +185,12 @@
             <div id="opponent-action"></div>
           </div>
 
+          <!-- PvP Connection Quality Badge -->
+          <div id="pvp-connection-badge" class="pvp-connection-badge">
+            <span class="badge-dot"></span>
+            <span id="pvp-badge-text">--ms</span>
+          </div>
+
           <!-- Sound toggle -->
           <button id="btn-sound" class="sound-toggle" title="Toggle Sound">🔊</button>
           
@@ -192,6 +199,14 @@
 
           <!-- Debug toggle -->
           <button id="btn-debug" class="debug-toggle" title="Toggle Hand Tracking Overlay">DEBUG</button>
+
+          <!-- Battle Sync Overlay -->
+          <div id="battle-sync-overlay" class="battle-sync-overlay hidden">
+            <h2 id="battle-sync-title">CAMERA READY?</h2>
+            <button id="btn-battle-sync-ready" class="btn btn-primary btn-ready-pulse">START BATTLE</button>
+            <div id="battle-sync-status" class="hidden">Waiting for opponent...</div>
+            <div id="battle-sync-countdown" class="hidden">3</div>
+          </div>
         </div>
 
         <!-- Bottom Bar: Chakra, Charge, Gesture, Sequence -->

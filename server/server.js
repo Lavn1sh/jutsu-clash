@@ -105,9 +105,14 @@ function handleMessage(playerId, ws, msg) {
     case 'ready':
       handleReady(playerId);
       break;
+
+    case 'battle_ready':
+      handleBattleReady(playerId);
+      break;
       
     case 'jutsu':
       handleJutsu(playerId, msg.jutsuId, msg.executionTime);
+      break;
       break;
       
     case 'leave':
@@ -116,6 +121,11 @@ function handleMessage(playerId, ws, msg) {
       
     case 'pong':
       ws.isAlive = true;
+      break;
+      
+    case 'ping_measure':
+      // Client is measuring latency — echo back immediately
+      send(ws, { type: 'pong_measure' });
       break;
       
     default:
@@ -248,6 +258,17 @@ function handleReady(playerId) {
   
   room.setReady(playerId);
   console.log(`[Room] ${playerId} is ready in ${code}`);
+}
+
+function handleBattleReady(playerId) {
+  const code = playerRooms.get(playerId);
+  if (!code) return;
+  
+  const room = rooms.get(code);
+  if (!room) return;
+  
+  room.setBattleReady(playerId);
+  console.log(`[Room] ${playerId} is battle-sync ready in ${code}`);
 }
 
 function handleJutsu(playerId, jutsuId, executionTime) {

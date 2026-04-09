@@ -3,6 +3,7 @@
  * 
  * Handles connection management, room creation/joining,
  * matchmaking, and real-time game state synchronization.
+ * Includes ping/latency tracking for connection quality display.
  */
 
 export class PvPClient {
@@ -21,6 +22,11 @@ export class PvPClient {
 
     // Event listeners
     this._listeners = {};
+
+    // Ping / latency tracking
+    this.latency = 0;
+    this._pingInterval = null;
+    this._pingSentAt = 0;
   }
 
   /**
@@ -37,6 +43,7 @@ export class PvPClient {
           this.isConnected = true;
           this.reconnectAttempts = 0;
           this._emit('connected');
+          this._startPing();
           resolve(true);
         };
 
@@ -52,6 +59,7 @@ export class PvPClient {
         this.ws.onclose = () => {
           console.log('[PvP] Disconnected from server');
           this.isConnected = false;
+          this._stopPing();
           this._emit('disconnected');
           this._attemptReconnect();
         };
@@ -113,6 +121,13 @@ export class PvPClient {
   }
 
   /**
+   * Signal ready to start combat from battle screen
+   */
+  sendBattleReady() {
+    this._send({ type: 'battle_ready' });
+  }
+
+  /**
    * Send a jutsu execution to the server
    */
   sendJutsu(jutsuId, executionTime) {
@@ -138,11 +153,54 @@ export class PvPClient {
    */
   disconnect() {
     this.maxReconnectAttempts = 0; // Prevent auto-reconnect
+    this._stopPing();
     if (this.ws) {
       this.ws.close();
       this.ws = null;
     }
     this.isConnected = false;
+  }
+
+  // === Ping / Latency ===
+
+  /**
+   * Start periodic ping measurement
+   */
+  _startPing() {
+    this._stopPing();
+    this._pingInterval = setInterval(() => {
+      if (this.isConnected) {
+        this._pingSentAt = performance.now();
+        this._send({ type: 'ping_measure' });
+      }
+    }, 3000);
+  }
+
+  /**
+   * Stop ping measurement
+   */
+  _stopPing() {
+    if (this._pingInterval) {
+      clearInterval(this._pingInterval);
+      this._pingInterval = null;
+    }
+  }
+
+  /**
+   * Get current latency in ms
+   */
+  getLatency() {
+    return this.latency;
+  }
+
+  /**
+   * Get connection quality tier
+   * @returns {'good' | 'medium' | 'poor'}
+   */
+  getConnectionQuality() {
+    if (this.latency < 80) return 'good';
+    if (this.latency < 200) return 'medium';
+    return 'poor';
   }
 
   // === Event System ===
@@ -209,6 +267,10 @@ export class PvPClient {
         this._emit('queue_joined');
         break;
 
+      case 'game_init_sync':
+        this._emit('game_init_sync');
+        break;
+
       case 'countdown':
         this._emit('countdown', { count: msg.count });
         break;
@@ -244,6 +306,14 @@ export class PvPClient {
 
       case 'ping':
         this._send({ type: 'pong' });
+        break;
+
+      case 'pong_measure':
+        // Response from our ping_measure — calculate RTT
+        if (this._pingSentAt > 0) {
+          this.latency = Math.round(performance.now() - this._pingSentAt);
+          this._emit('latency_update', { latency: this.latency, quality: this.getConnectionQuality() });
+        }
         break;
     }
   }
@@ -301,7 +371,9 @@ export class PvPClient {
       connected: this.isConnected,
       roomCode: this.roomCode,
       mySlot: this.mySlot,
-      opponentName: this.opponentName
+      opponentName: this.opponentName,
+      latency: this.latency,
+      quality: this.getConnectionQuality()
     };
   }
 }

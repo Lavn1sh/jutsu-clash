@@ -1,7 +1,8 @@
 /**
  * MenuScreens - Game flow screen management
  * 
- * Handles title screen, mode select, difficulty select, and game over screens.
+ * Handles title screen, mode select, difficulty select, PvP lobby,
+ * and game over screens. Includes hash-based routing for page refresh persistence.
  */
 
 export class MenuScreens {
@@ -18,6 +19,22 @@ export class MenuScreens {
     
     // PvP lobby state
     this.pvpLobbyState = 'options'; // options | waiting | matched | countdown
+
+    // Screen → hash route mapping
+    this._routes = {
+      title: '',
+      modeSelect: 'mode',
+      difficulty: 'difficulty',
+      pvpLobby: 'pvp',
+      battle: 'battle',
+      gameOver: 'gameover'
+    };
+
+    // Reverse map: hash → screen name
+    this._hashToScreen = {};
+    for (const [screen, hash] of Object.entries(this._routes)) {
+      this._hashToScreen[hash] = screen;
+    }
   }
 
   init() {
@@ -31,7 +48,16 @@ export class MenuScreens {
     };
 
     this._bindEvents();
-    this.showScreen('title');
+    this._bindRouting();
+    
+    // Restore screen from hash (or default to title)
+    const restoredScreen = this._screenFromHash();
+    if (restoredScreen && restoredScreen !== 'battle' && restoredScreen !== 'gameover') {
+      // Can restore menus and PvP lobby; can't restore mid-game
+      this.showScreen(restoredScreen, false);
+    } else {
+      this.showScreen('title', false);
+    }
   }
 
   _bindEvents() {
@@ -116,10 +142,48 @@ export class MenuScreens {
     });
   }
 
+  // === Hash-Based Routing ===
+
+  _bindRouting() {
+    window.addEventListener('hashchange', () => {
+      const targetScreen = this._screenFromHash();
+      if (targetScreen && targetScreen !== this.currentScreen) {
+        // Only allow restoring non-game screens via hash
+        if (targetScreen === 'battle' || targetScreen === 'gameover') {
+          // Redirect to title — can't restore mid-game
+          this.showScreen('title');
+          return;
+        }
+        this.showScreen(targetScreen, false); // Don't re-push hash
+        
+        // If navigating to PvP lobby via hash, trigger PvP init
+        if (targetScreen === 'pvpLobby' && this.callbacks.onStartPvP) {
+          this.callbacks.onStartPvP();
+        }
+      }
+    });
+  }
+
+  _screenFromHash() {
+    const hash = window.location.hash.replace('#', '');
+    return this._hashToScreen[hash] || null;
+  }
+
+  _updateHash(screenName) {
+    const hash = this._routes[screenName];
+    if (hash !== undefined) {
+      const newHash = hash ? `#${hash}` : '#';
+      // Only update if different to avoid infinite loops
+      if (window.location.hash !== newHash && `#${window.location.hash.replace('#', '')}` !== newHash) {
+        history.replaceState(null, '', newHash === '#' ? window.location.pathname : newHash);
+      }
+    }
+  }
+
   /**
    * Show a specific screen, hide all others
    */
-  showScreen(name) {
+  showScreen(name, updateHash = true) {
     Object.entries(this.screens).forEach(([key, el]) => {
       if (el) {
         if (key === name) {
@@ -132,6 +196,10 @@ export class MenuScreens {
       }
     });
     this.currentScreen = name;
+
+    if (updateHash) {
+      this._updateHash(name);
+    }
   }
 
   /**
@@ -198,35 +266,42 @@ export class MenuScreens {
   // === PvP Lobby State Management ===
 
   /**
-   * Set PvP lobby visual state
+   * Set PvP lobby visual state with smooth transitions
    */
   setPvPLobbyState(state) {
     this.pvpLobbyState = state;
+    const nameSection = document.querySelector('.pvp-name-section');
     const options = document.querySelector('.pvp-options');
     const waiting = document.getElementById('pvp-waiting');
     const matched = document.getElementById('pvp-matched');
     const countdown = document.getElementById('pvp-countdown');
     const backBtn = document.getElementById('btn-back-pvp');
 
-    // Hide all
+    // Hide all PvP sub-sections
     [options, waiting, matched, countdown].forEach(el => {
       if (el) el.classList.add('hidden');
     });
 
     switch (state) {
       case 'options':
+        if (nameSection) nameSection.classList.remove('hidden');
         if (options) options.classList.remove('hidden');
         if (backBtn) backBtn.classList.remove('hidden');
+        // Reset room code display
+        document.getElementById('pvp-room-display')?.classList.add('hidden');
         break;
       case 'waiting':
+        if (nameSection) nameSection.classList.add('hidden');
         if (waiting) waiting.classList.remove('hidden');
         if (backBtn) backBtn.classList.add('hidden');
         break;
       case 'matched':
+        if (nameSection) nameSection.classList.add('hidden');
         if (matched) matched.classList.remove('hidden');
         if (backBtn) backBtn.classList.add('hidden');
         break;
       case 'countdown':
+        if (nameSection) nameSection.classList.add('hidden');
         if (countdown) countdown.classList.remove('hidden');
         if (backBtn) backBtn.classList.add('hidden');
         break;

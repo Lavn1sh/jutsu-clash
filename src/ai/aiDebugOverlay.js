@@ -100,9 +100,10 @@ export class AIDebugOverlay {
       else if (start >= 13 && start <= 16) color = FINGER_COLORS.ring;
       else if (start >= 17 && start <= 20) color = FINGER_COLORS.pinky;
       
+      // Mirror X to match the CSS-mirrored video feed
       ctx.beginPath();
-      ctx.moveTo(lmStart.x * canvas.width, lmStart.y * canvas.height);
-      ctx.lineTo(lmEnd.x * canvas.width, lmEnd.y * canvas.height);
+      ctx.moveTo(canvas.width - lmStart.x * canvas.width, lmStart.y * canvas.height);
+      ctx.lineTo(canvas.width - lmEnd.x * canvas.width, lmEnd.y * canvas.height);
       ctx.strokeStyle = color;
       ctx.lineWidth = 2;
       ctx.stroke();
@@ -117,7 +118,8 @@ export class AIDebugOverlay {
     
     for (let i = 0; i < landmarks.length; i++) {
       const lm = landmarks[i];
-      const x = lm.x * canvas.width;
+      // Mirror X to match the CSS-mirrored video feed
+      const x = canvas.width - lm.x * canvas.width;
       const y = lm.y * canvas.height;
       
       // Different sizes for fingertips vs joints

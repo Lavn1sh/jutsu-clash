@@ -127,7 +127,7 @@ export class GameRoom {
   }
 
   /**
-   * Set player ready state
+   * Set player ready state (from lobby)
    */
   setReady(playerId, ready = true) {
     const player = this.players.get(playerId);
@@ -139,6 +139,24 @@ export class GameRoom {
     if (this.players.size === 2) {
       const allReady = [...this.players.values()].every(p => p.ready);
       if (allReady && this.state === 'waiting') {
+        this.state = 'initializing';
+        this._broadcast({ type: 'game_init_sync' });
+      }
+    }
+  }
+
+  /**
+   * Set player battle ready state (from battle screen)
+   */
+  setBattleReady(playerId) {
+    const player = this.players.get(playerId);
+    if (!player) return;
+    
+    player.battleReady = true;
+    
+    if (this.players.size === 2) {
+      const allBattleReady = [...this.players.values()].every(p => p.battleReady);
+      if (allBattleReady && this.state === 'initializing') {
         this._startCountdown();
       }
     }

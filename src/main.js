@@ -305,11 +305,21 @@ class JutsuClash {
    * Initialize PvP Mode Logic & Wiring
    */
   async _initPvP() {
+    // Init sound early — this is user-triggered so AudioContext will work
+    this.soundManager.init();
+
+    // If already connected, just show the options
+    if (this.pvpClient.isConnected) {
+      this.menuScreens.setPvPLobbyState('options');
+      this.menuScreens.setConnectionStatus(true);
+      return;
+    }
+
     this.menuScreens.setPvPLobbyState('waiting');
     this.menuScreens.setConnectionStatus(false);
     
-    document.getElementById('pvp-waiting-spinner')?.classList.remove('hidden');
-    document.getElementById('pvp-waiting-text').textContent = 'Connecting to server...';
+    const waitingText = document.getElementById('pvp-waiting-text');
+    if (waitingText) waitingText.textContent = 'Connecting to server...';
 
     try {
       await this.pvpClient.connect();
@@ -317,8 +327,7 @@ class JutsuClash {
       this.menuScreens.setConnectionStatus(true);
     } catch (e) {
       console.error(e);
-      document.getElementById('pvp-waiting-spinner')?.classList.add('hidden');
-      document.getElementById('pvp-waiting-text').textContent = 'Connection failed. Try again.';
+      if (waitingText) waitingText.textContent = 'Connection failed. Try again.';
       setTimeout(() => this.menuScreens.setPvPLobbyState('options'), 2000);
     }
   }
@@ -394,13 +403,40 @@ class JutsuClash {
     });
 
     // Game lifecycle events
+    this.pvpClient.on('game_init_sync', () => {
+      this._startPvPGameInit();
+    });
+
     this.pvpClient.on('countdown', (data) => {
-      this.menuScreens.showCountdown(data.count);
-      this.soundManager.init(); // make sure audio context is ready
+      // If we're already in the battle screen syncing phase
+      if (this.gameMode === 'pvp') {
+        const countdownEl = document.getElementById('battle-sync-countdown');
+        const statusEl = document.getElementById('battle-sync-status');
+        if (countdownEl && statusEl) {
+          statusEl.classList.add('hidden');
+          countdownEl.classList.remove('hidden');
+          countdownEl.textContent = data.count;
+          
+          countdownEl.style.animation = 'none';
+          countdownEl.offsetHeight; // force reflow
+          countdownEl.style.animation = 'countdownPulse 1s ease-in-out';
+          
+          this.soundManager.playHit(); // small tick
+        }
+      } else {
+        // Fallback for old lobby loop (just in case)
+        this.menuScreens.showCountdown(data.count);
+        this.soundManager.init();
+      }
     });
 
     this.pvpClient.on('game_start', (data) => {
-      this._startPvPGame(data.state);
+      // Hide the sync overlay
+      document.getElementById('battle-sync-overlay')?.classList.add('hidden');
+      
+      this.isGameRunning = true;
+      this._updatePvPHUD(data.state);
+      this._gameLoop(performance.now());
     });
 
     this.pvpClient.on('state_update', (data) => {
@@ -427,6 +463,11 @@ class JutsuClash {
         this.menuScreens.setPvPLobbyState('options');
       }
     });
+
+    // Latency / connection quality badge
+    this.pvpClient.on('latency_update', (data) => {
+      this._updateConnectionBadge(data.latency, data.quality);
+    });
   }
 
   _resetPvPReadyButton() {
@@ -440,31 +481,59 @@ class JutsuClash {
   }
 
   /**
-   * Start a PvP game session
+   * Initialize PvP Game phase (moving to battle screen, waiting for sync)
    */
-  _startPvPGame(serverState) {
+  _startPvPGameInit() {
     this.gameMode = 'pvp';
-    this.isGameRunning = true;
+    this.isGameRunning = false; // explicitly false until game_start
 
     // Reset systems
-    this.combatSystem.startBattle(); // used for internal state like logs
+    this.combatSystem.startBattle();
     this.comboSystem.reset();
     this.sequenceDetector.reset();
     this.gestureStabilizer.reset();
     this.vfxEngine.clear();
     this.hud.reset();
 
-    // Start hand tracker
+    // Start hand tracker (if not already running)
     this.handTracker.start();
 
     // Show battle screen
     this.menuScreens.showScreen('battle');
     
-    // Initial HUD update
-    this._updatePvPHUD(serverState);
-
-    // Start game loop
-    this._gameLoop(performance.now());
+    // Show battle sync overlay
+    const overlay = document.getElementById('battle-sync-overlay');
+    const syncBtn = document.getElementById('btn-battle-sync-ready');
+    const syncStatus = document.getElementById('battle-sync-status');
+    const countdownEl = document.getElementById('battle-sync-countdown');
+    
+    if (overlay) overlay.classList.remove('hidden');
+    if (syncBtn) {
+      syncBtn.classList.remove('hidden');
+      syncBtn.onclick = () => {
+        // Essential for AudioContext initialization in PvP
+        this.soundManager.init();
+        
+        // Essential for VFX scaling
+        const videoElement = document.getElementById('webcam-video');
+        if (videoElement && videoElement.videoWidth > 0) {
+          this.debugOverlay.resize(videoElement.videoWidth, videoElement.videoHeight);
+          this.vfxEngine.resize(videoElement.videoWidth, videoElement.videoHeight);
+        }
+        
+        syncBtn.classList.add('hidden');
+        if (syncStatus) {
+          syncStatus.classList.remove('hidden');
+          syncStatus.textContent = 'Waiting for opponent...';
+        }
+        this.pvpClient.sendBattleReady();
+      };
+    }
+    if (syncStatus) syncStatus.classList.add('hidden');
+    if (countdownEl) countdownEl.classList.add('hidden');
+    
+    // Show connection badge
+    this._showConnectionBadge();
   }
 
   /**
@@ -577,6 +646,9 @@ class JutsuClash {
         serverState.elapsed || 0
       );
       
+      // Hide connection badge
+      this._hideConnectionBadge();
+      
       // Cleanup game room from client side
       this.pvpClient.leave();
     }, 1500);
@@ -649,6 +721,7 @@ class JutsuClash {
     }
 
     this.vfxEngine.clear();
+    this._hideConnectionBadge();
   }
 
   /**
@@ -809,7 +882,37 @@ class JutsuClash {
     if (overlay) {
       overlay.classList.add('hidden');
     }
-    this.menuScreens.showScreen('title');
+    // Only show title if menuScreens hasn't already restored a route
+    if (!this.menuScreens.currentScreen || this.menuScreens.currentScreen === 'title') {
+      this.menuScreens.showScreen('title');
+    }
+  }
+
+  // === Connection Badge Helpers ===
+
+  _showConnectionBadge() {
+    const badge = document.getElementById('pvp-connection-badge');
+    if (badge) badge.classList.add('visible');
+  }
+
+  _hideConnectionBadge() {
+    const badge = document.getElementById('pvp-connection-badge');
+    if (badge) {
+      badge.classList.remove('visible', 'quality-good', 'quality-medium', 'quality-poor');
+    }
+  }
+
+  _updateConnectionBadge(latency, quality) {
+    const badge = document.getElementById('pvp-connection-badge');
+    const text = document.getElementById('pvp-badge-text');
+    if (!badge) return;
+
+    // Only show during active PvP game
+    if (this.gameMode !== 'pvp' || !this.isGameRunning) return;
+
+    if (text) text.textContent = `${latency}ms`;
+    badge.classList.remove('quality-good', 'quality-medium', 'quality-poor');
+    badge.classList.add(`quality-${quality}`);
   }
 }
 
